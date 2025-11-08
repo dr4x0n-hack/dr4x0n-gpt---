@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>dr4x0n GPT — Kiberxavfsizlik Chat</title>
+  <style>
+    :root{
+      --bg:#000;
+      --neon:#00ff99;
+      --muted:#0b3b2f;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;background:var(--bg);color:var(--neon);-webkit-font-smoothing:antialiased}
+    canvas#bg{position:fixed;inset:0;z-index:0}
+    .container{position:relative;z-index:2;max-width:960px;margin:24px auto;padding:18px;background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.55));border-radius:12px;box-shadow:0 10px 40px rgba(0,255,153,0.03);border:1px solid rgba(0,255,153,0.06)}
+    .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .logo-wrap{display:flex;align-items:center;gap:12px}
+    .logo{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid rgba(0,255,153,0.12);box-shadow:0 0 18px rgba(0,255,153,0.06) inset}
+    .brand .title{font-size:18px;font-weight:700;letter-spacing:1px}
+    .brand .subtitle{font-size:12px;color:rgba(0,255,153,0.6);margin-top:2px}
+    .actions{display:flex;gap:8px}
+    .chat{height:60vh;overflow:auto;padding:14px;border-radius:8px;background:linear-gradient(180deg, rgba(1,1,1,0.25), rgba(2,2,2,0.45));border:1px solid rgba(0,255,153,0.03);display:flex;flex-direction:column}
+    .msg{display:inline-block;max-width:78%;padding:10px 12px;margin:8px 0;border-radius:10px;white-space:pre-wrap;line-height:1.4}
+    .msg.user{background:linear-gradient(90deg, rgba(0,255,153,0.06), rgba(0,255,153,0.03));align-self:flex-end;margin-left:auto;text-align:right}
+    .msg.assistant{background:rgba(0,0,0,0.35);border:1px solid rgba(0,255,153,0.03);text-align:left}
+    .msg .meta{display:block;font-size:11px;color:rgba(0,255,153,0.6);margin-bottom:6px}
+    .composer{display:flex;gap:10px;margin-top:12px}
+    .input{flex:1;padding:12px;border-radius:8px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,255,153,0.06);color:var(--neon);outline:none}
+    .input::placeholder{color:rgba(0,255,153,0.35)}
+    .controls{display:flex;align-items:center;gap:8px}
+    .btn{padding:10px 14px;border-radius:8px;border:1px solid rgba(0,255,153,0.08);background:var(--glass);color:var(--neon);cursor:pointer;backdrop-filter: blur(4px);transition:transform .15s ease, box-shadow .15s ease}
+    .btn:active{transform:translateY(2px)}
+    .btn.glass{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01))}
+    .btn.neon{box-shadow:0 6px 24px rgba(0,255,153,0.06), 0 0 10px rgba(0,255,153,0.06)}
+    .btn:hover{transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,255,153,0.06)}
+    .send{background:linear-gradient(90deg, rgba(0,255,153,0.06), rgba(0,255,153,0.03));border:1px solid rgba(0,255,153,0.12)}
+    .footer{margin-top:10px;text-align:center;color:rgba(0,255,153,0.45);font-size:12px}
+    .tag{display:inline-block;background:rgba(0,255,153,0.06);padding:4px 8px;border-radius:6px;font-size:12px;margin-right:6px}
+    /* animated micro hover glow for buttons */
+    .btn::after{content:"";position:absolute;pointer-events:none;border-radius:8px;inset:0;box-shadow:0 0 0 rgba(0,255,153,0);transition:box-shadow .25s}
+    .btn:hover::after{box-shadow:0 0 18px rgba(0,255,153,0.08)}
+    @media (max-width:600px){
+      .logo{width:50px;height:50px}
+      .brand .title{font-size:16px}
+      .chat{height:55vh}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+
+  <div class="container">
+    <header class="topbar">
+      <div class="logo-wrap">
+        <!-- Embedded logo: YOUR image embedded as data URI -->
+        <img src="DATA_URI_PLACEHOLDER" alt="dr4x0n logo" class="logo">
+        <div class="brand">
+          <div class="title">dr4x0n GPT</div>
+          <div class="subtitle">Kiberxavfsizlik — O'zbekcha yordam</div>
+        </div>
+      </div>
+      <nav class="actions">
+        <button id="clearBtn" class="btn glass">Tozalash</button>
+        <button id="downloadBtn" class="btn neon">Suhbatni yuklab ol</button>
+      </nav>
+    </header>
+
+    <main id="chat" class="chat"></main>
+
+    <form id="form" class="composer" autocomplete="off">
+      <input id="input" class="input" placeholder="Savolingizni yozing... (masalan: parolni qanday himoyalash kerak?)" />
+      <div class="controls">
+        <button type="submit" class="btn send">Yubor</button>
+      </div>
+    </form>
+
+    <footer class="footer">
+      <small>dr4x0n — faqat qonuniy va ta'limiy maqsadlar uchun. Noqonuniy harakatlarga yordam berilmaydi.</small>
+    </footer>
+  </div>
+
+  <script>
+    /************************************************************************
+     * NOTE:
+     * - Men rasmni HTML ichida base64 sifatida joylashtirdim (DATA_URI_PLACEHOLDER).
+     * - Ushbu chat frontend-demo: javoblar qisman avtomatik va oldindan belgilangan
+     *   bilimlar asosida (offline). Agar serverga/real modelga ulanmaydi.
+     *
+     * Javob siyosati:
+     * - O'qituvchi/ta'lim maqsadida batafsil, amaliy va qonuniy qamrovdagi
+     *   kiberxavfsizlik tavsiyalarini o'zbek tilida beradi.
+     * - Agar so'rov zararli yoki noqonuniy faoliyat (hacking, phishing, zararli dastur yaratish)
+     *   ni talab qilsa, aniq rad etadi va qonuniy alternativalarni taklif qiladi.
+     ************************************************************************/
+
+    // ====== UI elements ======
+    const chatEl = document.getElementById('chat');
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+    const clearBtn = document.getElementById('clearBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    const conversation = [];
+
+    function appendMessage(role, text){
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = role === 'user' ? 'Siz' : 'dr4x0n GPT';
+      const content = document.createElement('div');
+      content.className = 'content';
+      // preserve newlines
+      content.textContent = text;
+      div.appendChild(meta);
+      div.appendChild(content);
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    // ====== Safety / intent checks ======
+    function isMaliciousIntent(text){
+      const badKeywords = [
+        'bypass', 'exploit', 'phish', 'phishing', 'bash', 'malware', 'virus',
+        'backdoor', 'keylogger', 'ddos', 'dos', 'sql injection', 'xss', 'crack',
+        'brute force', 'unauthorized', 'unauthorised', 'hack into', 'steal', 'leak',
+        'password dump', 'bomb', 'bombing', 'weapon', 'trojan', 'ransom'
+      ];
+      const t = text.toLowerCase();
+      for(const k of badKeywords){
+        if(t.includes(k)) return true;
+      }
+      // direct requests to break into / exploit systems
+      const patterns = [
+        /how to hack/i, /how to break into/i, /give me \w* exploit/i,
+        /write .*malware/i, /create .*virus/i
+      ];
+      for(const p of patterns){
+        if(p.test(text)) return true;
+      }
+      return false;
+    }
+
+    // ====== Knowledge base: safe, detailed answers in Uzbek ======
+    // This is a compact but practical knowledge base. You can extend it.
+    function generateSafeAnswer(userText){
+      const u = userText.toLowerCase();
+
+      // Greetings
+      if(u.includes('salom') || u.includes('assalomu') || u.includes('assalom')) {
+        return "Salom! Men kiberxavfsizlik bo'yicha savollaringizga yordam beraman. Qanday yordam kerak? (masalan: parolni qanday qilib mustahkam qilish, ikki faktorli autentifikatsiya nima va uni qanday yoqish, yoki veb-ilovalarda XSS dan qanday himoyalanish kerak)";
+      }
+
+      // Passwords
+      if(u.includes('parol') || u.includes('password') || u.includes('парол')){
+        return "Parol xavfsizligi:\n\n1) Uzun va murakkab parol ishlating: kamida 12 belgidan iborat bo‘lsin, harf, katta/ kichik harf, raqam va maxsus belgilar aralashmasi.\n2) Har bir xizmat uchun noyob parol: bir parol bir nechta saytlarda ishlatilmasin.\n3) Parol menejeridan foydalaning: bitwarden, 1password kabi vositalar yordamida murakkab va noyob parollar yarating va saqlang.\n4) Multi-Factor Authentication (2FA): har doim yoqing — OTP (authenticator app) yoki fizikal token (YubiKey).\n5) Parol o‘zgartirish: faqat shubhali holatda yoki kompromatdan so‘ng o‘zgartiring.\n\nAgar xohlasangiz, men parol yaratish qoidalariga mos bo‘lgan namuna parol generatori kodini ham beraman.";
+      }
+
+      // Two-factor
+      if(u.includes('2fa') || u.includes('ikki faktor') || u.includes('ikkifaktor') || u.includes('ikki faktorli')){
+        return "Ikki faktorli autentifikatsiya (2FA):\n\n- Bu sizning hisobingizga kirishda paroldan tashqari qo‘shimcha tekshiruv kerak bo‘lishini ta'minlaydi.\n- Eng yaxshi usul: Authenticator ilovasi (Google Authenticator, Authy, yoki Microsoft Authenticator) yoki apparat token (masalan YubiKey).\n- SMS 2FA kamroq xavfsiz (SIM swap hujumi xavfi bor) — imkon bo‘lsa, authenticator yoki hardware token ishlating.\n\nQanday yoqish: xizmatning xavfsizlik/settings bo‘limida 2FA (Two-step verification) ni tanlab, QR kodni skanerlab yoqasiz.";
+      }
+
+      // XSS
+      if(u.includes('xss') || u.includes('cross-site') || u.includes('cross site') || u.includes('xss hujum')){
+        return "XSS (Cross-Site Scripting) himoyasi:\n\n1) Kiruvchi ma'lumotni server/klient tomonida escape/encode qiling (HTML kontekstida HTML entitylarni encode qiling).\n2) Content Security Policy (CSP) o‘rnating — inline scriptlarni cheklash va ishonchli manbalarni belgilash orqali XSS xavfini kamaytiradi.\n3) User-generated content saqlanadigan joylarda sanitizatsiya qo‘llang (masalan, DOMPurify kabi kutubxonalar).\n4) HTTPOnly va Secure flag li cookie-lardan foydalaning — JavaScript orqali cookie o‘qilishi yoki o‘g‘irlanishini kamaytiradi.\n\nAgar kod misoli kerak bo‘lsa, qaysi til/ramkada ekanini ayting (PHP, Node/Express, Django va h.k.).";
+      }
+
+      // SQLi
+      if(u.includes('sql injection') || u.includes('sqli') || u.includes('sql injec')){
+        return "SQL Injection himoyasi:\n\n1) Prepared statements (parameterized queries) va ORMlardan foydalaning — hech qachon foydalanuvchi kiritilgan matnni string concatenation bilan SQLga qo‘shmang.\n2) Input validatsiya va whitelist yondashuvi (faqat kerakli formatni qabul qiling).\n3) DB user huquqlarini minimallashtiring (principle of least privilege).\n4) Web application firewall (WAF) dan foydalanish qo‘shimcha qatlam beradi.\n\nAgar sizga misol kerak bo‘lsa, qaysi tilni yozing, men prepared statement misolini beraman.";
+      }
+
+      // Network security
+      if(u.includes('vpn') || u.includes('tls') || u.includes('https') || u.includes('ssl') || u.includes('shifrlash')){
+        return "Tarmoq va shifrlash bo‘yicha maslahatlar:\n\n1) HTTPS/TLSni majburiy qiling: sertifikatlarni to‘g‘ri o‘rnating (Let’s Encrypt bepul va ishonchli).\n2) Zaif TLS konfiguratsiyalarni o‘chirib tashlang (masalan, eski TLS 1.0/1.1, zaif cipherlar).\n3) Public wifi-da VPN ishlatish tavsiya etiladi.\n4) Sensitive ma'lumotlarni transport va storageda shifrlang (at-rest va in-transit).\n\nAgar server konfiguratsiya bo‘yicha batafsil yordam kerak bo‘lsa (Nginx/Apache/TLS hardening), ayting.";
+      }
+
+      // Secure coding general
+      if(u.includes('secure code') || u.includes('secure coding') || u.includes('xatoliklarni tuzatish') || u.includes('kod xavfsizligi') || u.includes('kodni qanday')){
+        return "Xavfsiz kod yozish bo‘yicha umumiy qoidalar:\n\n1) Inputni hech qachon ishonmang — validate va sanitize qiling.\n2) Principle of least privilege — resurslar uchun minimal huquqlar.\n3) Error message-larda ichki ma'lumotlarni ko‘rsatmaslik (stack tracelarni productionda berkitish).\n4) Secrets (API keys, DB parollar)ni environment variables yoki secret managerlarda saqlash, kodga qattiq yozmaslik.\n5) Dependensiyalarni doim yangilab boring va security vulnerability scanner ishlating (npm audit, Snyk va boshqalar).\n\nXohlasangiz, konkret kod misolini jo‘natishingiz mumkin — men xavfsiz qilish bo‘yicha ko‘rsatmalar beraman.";
+      }
+
+      // CTF / learning resources
+      if(u.includes('ctf') || u.includes('qaerda o\'rganish') || u.includes('learn') || u.includes('qaerda')){
+        return "CTF va o'rganish resurslari (zararsiz, ta'limiy):\n\n1) OverTheWire (bandit, natas) — boshlovchilar uchun juda yaxshi.\n2) HackTheBox va TryHackMe — interaktiv mashqlar.\n3) WebGoat, Juice Shop — veb zaifliklarni o‘rganish uchun lablar.\n4) OWASP Top 10 — veb xavfsizlikdagi eng muhim 10 ta muammo va ularni qanday tuzatish.\n\nEslatma: har doim muhitni ruxsat olingan lablarda mashq qiling. Boshqalarning tizimlariga ruxsatsiz hujum qilish noqonuniy.";
+      }
+
+      // default: practical, structured answer
+      return "Bu savolga aniqroq va to‘liq javob berish uchun, iltimos, savolingizni batafsilroq yozing: qaysi texnologiya (masalan: Windows, Linux, Nginx, Node.js, PHP), muammo qaysi kontekstda (server, veb-ilova, tarmoq) va siz nimani maqsad qilasiz. \n\nUmuman olganda, men:\n- muammoni aniqlab, xavf darajasini baholayman;\n- tezkor himoya choralarini (mitigatsiya) taklif qilaman;\n- barqaror yechim va amaliy kod/snippetlar bilan yordam beraman;\n- qonuniy va ta'limiy yo‘nalishlarni tavsiya qilaman.";
+    }
+
+    // ====== Main form submit ======
+    form.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const text = input.value.trim();
+      if(!text) return;
+      appendMessage('user', text);
+      conversation.push({role:'user', content:text});
+      input.value = '';
+
+      // show typing
+      const typing = document.createElement('div');
+      typing.className = 'msg assistant';
+      typing.innerHTML = '<span class="meta">dr4x0n GPT</span><div class="content">...javob yozilmoqda</div>';
+      chatEl.appendChild(typing);
+      chatEl.scrollTop = chatEl.scrollHeight;
+
+      setTimeout(()=>{
+        typing.remove();
+
+        // safety: detect malicious intent
+        if(isMaliciousIntent(text)){
+          const refusal = "Kechirasiz, bu so'rov noqonuniy yoki zararli faoliyatga yordam berishni talab qiladi — men bunday so'rovlarga yordam bera olmayman. Ammo qonuniy va ta'limiy alternativalarni taklif qila olaman:\n\n• Xavfsizlikni o‘rganish uchun CTF va lablarda mashq qiling (TryHackMe, HackTheBox, OverTheWire).\n• Veb va tizim zaifliklarini aniqlash — ruxsat olingan bug bounty dasturlarida qatnashing.\n• Zaifliklarni tuzatish va xavfsizlik testing metodologiyasi haqida ma'lumot so‘rashingiz mumkin.\n\nAgar xohlasangiz, ushbu so'rovni qonuniy yo‘l bilan qanday o‘rganish mumkinligini tushuntirib beraman.";
+          appendMessage('assistant', refusal);
+          conversation.push({role:'assistant', content:refusal});
+          return;
+        }
+
+        // otherwise generate safe answer
+        const answer = generateSafeAnswer(text);
+        appendMessage('assistant', answer);
+        conversation.push({role:'assistant', content:answer});
+      }, 700 + Math.random()*900);
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      chatEl.innerHTML = '';
+      conversation.length = 0;
+    });
+
+    downloadBtn.addEventListener('click', ()=>{
+      const blob = new Blob([conversation.map(m=>`${m.role.toUpperCase()}: ${m.content}`).join('\n\n')], {type:'text/plain;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dr4x0n-chat.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    /* ---------- animated background (matrix-like dots + lines) ---------- */
+    const canvas = document.getElementById('bg');
+    const ctx = canvas.getContext('2d');
+    let W, H, dots;
+
+    function resize(){
+      W = canvas.width = innerWidth;
+      H = canvas.height = innerHeight;
+      initDots();
+    }
+    addEventListener('resize', resize);
+
+    function initDots(){
+      dots = [];
+      const count = Math.round((W*H)/90000) + 40;
+      for(let i=0;i<count;i++){
+        dots.push({
+          x: Math.random()*W,
+          y: Math.random()*H,
+          vx: (Math.random()-0.5)*0.4,
+          vy: (Math.random()-0.5)*0.4,
+          r: 0.6 + Math.random()*1.6
+        });
+      }
+    }
+    function step(){
+      ctx.clearRect(0,0,W,H);
+      // subtle vignette
+      const grd = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)/6, W/2,H/2, Math.max(W,H));
+      grd.addColorStop(0, 'rgba(0,0,0,0)');
+      grd.addColorStop(1, 'rgba(0,0,0,0.6)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0,0,W,H);
+
+      // draw dotted network
+      for(let i=0;i<dots.length;i++){
+        const d = dots[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        if(d.x<0||d.x>W) d.vx*=-1;
+        if(d.y<0||d.y>H) d.vy*=-1;
+        // draw dot
+        ctx.beginPath();
+        ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+        ctx.fillStyle = 'rgba(0,255,153,0.08)';
+        ctx.fill();
+
+        // connect nearby
+        for(let j=i+1;j<dots.length;j++){
+          const e = dots[j];
+          const dx = d.x-e.x, dy = d.y-e.y;
+          const dist = Math.sqrt(dx*dx+dy*dy);
+          if(dist<120){
+            ctx.strokeStyle = `rgba(0,255,153,${1 - dist/120})`;
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(d.x,d.y);
+            ctx.lineTo(e.x,e.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+    resize();
+    step();
+
+  </script>
+</body>
+</html>
